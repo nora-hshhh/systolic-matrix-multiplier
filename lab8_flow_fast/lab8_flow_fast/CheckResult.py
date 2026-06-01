@@ -67,14 +67,13 @@ def find_result_file():
         if os.path.exists(candidate):
             with open(candidate, "r") as f:
                 first_line = f.readline().strip()
-            if len(first_line) == 16:
+            if len(first_line) == 16 and "x" not in first_line.lower() and "z" not in first_line.lower():
                 return candidate
 
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-
-    raise FileNotFoundError("result_mem.csv not found in obj_dir or current directory")
+    raise FileNotFoundError(
+        "No valid result_mem.csv found. Run Verilator again and make sure the result "
+        "file has 16 hex chars per line with no x/z bits."
+    )
 
 
 def main():

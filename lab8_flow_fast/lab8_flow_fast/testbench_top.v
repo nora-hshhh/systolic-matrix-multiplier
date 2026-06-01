@@ -1,15 +1,17 @@
 
-// `timescale 1ns/1ns
 `include "mem.v"
 `include "accelerator.v"
-`define T 2 // define macro for clock period
 
-module testbench_top;
+module testbench_top(
+    clk,
+    comp_enb,
+    done
+);
 
 integer i, file1;
-reg clk = 0;
-always #(`T/2) clk = ~clk;
-reg comp_enb;
+input clk;
+input comp_enb;
+output done;
 
 wire [15:0] mem_addr;
 wire [63:0] mem_data;
@@ -17,7 +19,7 @@ wire mem_read_enb;
 wire mem_write_enb;
 wire [16:0] res_addr;
 wire [63:0] res_data;
-wire busyb, done;
+wire busyb;
 // initial
 // begin
 //     $dumpfile("wave.vcd");
@@ -57,19 +59,16 @@ ram #(.DATA_WIDTH(64), .ADDR_WIDTH(17)) u_res_mem (
 
 // %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 initial begin
-    // start simulation
     $readmemh("input_mem.csv", u_input_mem.mem);
-    comp_enb = 1;
-    #(`T) comp_enb = 0;
-    
-    wait(done);
-    #(`T) begin
-        // readout result_memory content to "result_mem.csv"
+end
+
+always @(posedge clk) begin
+    if (done) begin
         file1=$fopen("result_mem.csv","w");
         for(i=0;i<(1<<17);i++)
             $fwrite( file1 , "%16h\n" , u_res_mem.mem[i]);
         $fclose(file1);
-        $finish; 
+        $finish;
     end
 end
 endmodule

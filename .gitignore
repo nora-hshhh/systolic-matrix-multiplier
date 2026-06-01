@@ -1,0 +1,19 @@
+# Simulation outputs
+wave
+wave.vcd
+*.vcd
+result_mem.csv
+input_mem.csv
+in.npy
+obj_dir/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS archive metadata
+__MACOSX/
+._*
+
+# Local reference spreadsheets
+*.xlsx

@@ -61,7 +61,8 @@ module accelerator (
         input [2:0] byte_lane;
         input [5:0] col_word_index;
         begin
-            b_addr = 16'h8000 + {1'b0, word_index, byte_lane, 6'b0} + col_word_index;
+            b_addr = 16'h8000 + {1'b0, word_index, byte_lane, 6'b0}
+                + {10'b0, col_word_index};
         end
     endfunction
 
@@ -78,14 +79,14 @@ module accelerator (
         input [2:0] index;
         begin
             case (index)
-                3'd0: byte_at = word[7:0];
-                3'd1: byte_at = word[15:8];
-                3'd2: byte_at = word[23:16];
-                3'd3: byte_at = word[31:24];
-                3'd4: byte_at = word[39:32];
-                3'd5: byte_at = word[47:40];
-                3'd6: byte_at = word[55:48];
-                default: byte_at = word[63:56];
+                3'd0: byte_at = word[63:56];
+                3'd1: byte_at = word[55:48];
+                3'd2: byte_at = word[47:40];
+                3'd3: byte_at = word[39:32];
+                3'd4: byte_at = word[31:24];
+                3'd5: byte_at = word[23:16];
+                3'd6: byte_at = word[15:8];
+                default: byte_at = word[7:0];
             endcase
         end
     endfunction
