@@ -17,6 +17,16 @@ module accelerator (
     output reg busyb;
     output reg done;
 
+    parameter MATRIX_SIZE = 512;
+    parameter WORDS_PER_ROW = MATRIX_SIZE / 8;
+    parameter RESULT_PAIRS_PER_ROW = MATRIX_SIZE / 2;
+    parameter B_BASE_ADDR = 16'h8000;
+    /* verilator lint_off WIDTH */
+    parameter [5:0] LAST_WORD = WORDS_PER_ROW - 1;
+    parameter [7:0] LAST_PAIR = RESULT_PAIRS_PER_ROW - 1;
+    parameter [8:0] LAST_ROW = MATRIX_SIZE - 1;
+    /* verilator lint_on WIDTH */
+
     parameter S_RST        = 4'd0;
     parameter S_SET_A_ADDR = 4'd1;
     parameter S_LATCH_A    = 4'd2;
@@ -38,39 +48,46 @@ module accelerator (
 
     wire [8:0] col_even;
     wire [8:0] col_odd;
-    wire [5:0] col_word;
+    wire [8:0] col_word;
     wire [2:0] col_even_lane;
     wire [2:0] col_odd_lane;
 
     assign col_even = {col_pair, 1'b0};
     assign col_odd = {col_pair, 1'b1};
-    assign col_word = col_even[8:3];
+    assign col_word = col_even >> 3;
     assign col_even_lane = col_even[2:0];
     assign col_odd_lane = col_odd[2:0];
 
     function [15:0] a_addr;
         input [8:0] row;
         input [5:0] word_index;
+        reg [31:0] addr;
         begin
-            a_addr = {1'b0, row, word_index};
+            addr = {23'b0, row} * WORDS_PER_ROW + {26'b0, word_index};
+            a_addr = addr[15:0];
         end
     endfunction
 
     function [15:0] b_addr;
         input [5:0] word_index;
         input [2:0] byte_lane;
-        input [5:0] col_word_index;
+        input [8:0] col_word_index;
+        reg [31:0] addr;
         begin
-            b_addr = 16'h8000 + {1'b0, word_index, byte_lane, 6'b0}
-                + {10'b0, col_word_index};
+            addr = {16'b0, B_BASE_ADDR}
+                + ({26'b0, word_index} * 8 + {29'b0, byte_lane}) * WORDS_PER_ROW
+                + {23'b0, col_word_index};
+            b_addr = addr[15:0];
         end
     endfunction
 
     function [16:0] c_addr;
         input [8:0] row;
         input [7:0] pair_index;
+        reg [31:0] addr;
         begin
-            c_addr = {row, pair_index};
+            addr = {23'b0, row} * RESULT_PAIRS_PER_ROW + {24'b0, pair_index};
+            c_addr = addr[16:0];
         end
     endfunction
 
@@ -149,7 +166,7 @@ module accelerator (
 
                     if (lane == 3'd7) begin
                         lane <= 0;
-                        if (k_word == 6'd63) begin
+                        if (k_word == LAST_WORD) begin
                             k_word <= 0;
                             state <= S_WRITE;
                         end
@@ -176,9 +193,9 @@ module accelerator (
                     acc_even <= 0;
                     acc_odd <= 0;
 
-                    if (col_pair == 8'd255) begin
+                    if (col_pair == LAST_PAIR) begin
                         col_pair <= 0;
-                        if (row_i == 9'd511) begin
+                        if (row_i == LAST_ROW) begin
                             state <= S_DONE;
                         end
                         else begin

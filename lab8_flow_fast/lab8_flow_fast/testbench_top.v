@@ -8,6 +8,9 @@ module testbench_top(
     done
 );
 
+parameter MATRIX_SIZE = 512;
+parameter RESULT_WORDS = MATRIX_SIZE * MATRIX_SIZE / 2;
+
 integer i, file1;
 input clk;
 input comp_enb;
@@ -38,6 +41,7 @@ accelerator u_accelerator (
 ,.busyb         (busyb)
 ,.done          (done)
 );
+defparam u_accelerator.MATRIX_SIZE = MATRIX_SIZE;
 
 ram #(.DATA_WIDTH(64), .ADDR_WIDTH(16)) u_input_mem (
  .clk       (clk)
@@ -65,7 +69,7 @@ end
 always @(posedge clk) begin
     if (done) begin
         file1=$fopen("result_mem.csv","w");
-        for(i=0;i<(1<<17);i++)
+        for(i=0;i<RESULT_WORDS;i++)
             $fwrite( file1 , "%16h\n" , u_res_mem.mem[i]);
         $fclose(file1);
         $finish;

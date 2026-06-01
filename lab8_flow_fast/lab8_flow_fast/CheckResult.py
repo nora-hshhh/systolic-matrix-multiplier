@@ -2,7 +2,11 @@ import os
 import numpy as np
 
 
-MATRIX_SIZE = 512
+MATRIX_SIZE = int(os.environ.get("MATRIX_SIZE", "512"))
+B_BASE_ADDR = 32768
+WORD_BYTES = 8
+if MATRIX_SIZE <= 0 or MATRIX_SIZE > 512 or MATRIX_SIZE % WORD_BYTES != 0 or MATRIX_SIZE % 2 != 0:
+    raise ValueError("MATRIX_SIZE must be an even multiple of 8 in the range 8..512")
 INPUT_WORDS_PER_ROW = MATRIX_SIZE // 8
 RESULT_WORDS_PER_ROW = MATRIX_SIZE // 2
 
@@ -19,18 +23,35 @@ def read_input_mem(file_name="input_mem.csv"):
     array = np.zeros((MATRIX_SIZE * 2, MATRIX_SIZE), dtype=np.int8)
 
     with open(file_name, "r") as f:
-        for row in range(MATRIX_SIZE * 2):
+        lines = [line.strip() for line in f]
+
+        for row in range(MATRIX_SIZE):
             for word_index in range(INPUT_WORDS_PER_ROW):
-                line = f.readline().strip()
+                line_number = row * INPUT_WORDS_PER_ROW + word_index + 1
+                line = lines[line_number - 1]
                 if len(line) != 16:
                     raise ValueError(
-                        f"{file_name}:{row * INPUT_WORDS_PER_ROW + word_index + 1} "
+                        f"{file_name}:{line_number} "
                         f"expected 16 hex chars, got {len(line)}"
                     )
 
                 for lane in range(8):
                     byte_hex = line[lane * 2 : lane * 2 + 2]
                     array[row, word_index * 8 + lane] = hex_to_signed(byte_hex, 8)
+
+        for row in range(MATRIX_SIZE):
+            for word_index in range(INPUT_WORDS_PER_ROW):
+                line_number = B_BASE_ADDR + row * INPUT_WORDS_PER_ROW + word_index + 1
+                line = lines[line_number - 1]
+                if len(line) != 16:
+                    raise ValueError(
+                        f"{file_name}:{line_number} "
+                        f"expected 16 hex chars, got {len(line)}"
+                    )
+
+                for lane in range(8):
+                    byte_hex = line[lane * 2 : lane * 2 + 2]
+                    array[MATRIX_SIZE + row, word_index * 8 + lane] = hex_to_signed(byte_hex, 8)
 
     return array
 
