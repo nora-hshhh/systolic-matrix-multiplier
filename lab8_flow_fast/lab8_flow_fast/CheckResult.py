@@ -41,7 +41,7 @@ def read_input_mem(file_name="input_mem.csv"):
 
         for row in range(MATRIX_SIZE):
             for word_index in range(INPUT_WORDS_PER_ROW):
-                line_number = B_BASE_ADDR + row * INPUT_WORDS_PER_ROW + word_index + 1
+                line_number = B_BASE_ADDR + word_index * MATRIX_SIZE + row + 1
                 line = lines[line_number - 1]
                 if len(line) != 16:
                     raise ValueError(

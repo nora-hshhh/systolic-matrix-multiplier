@@ -75,8 +75,8 @@ module accelerator (
         reg [31:0] addr;
         begin
             addr = {16'b0, B_BASE_ADDR}
-                + ({26'b0, word_index} * 8 + {29'b0, byte_lane}) * WORDS_PER_ROW
-                + {23'b0, col_word_index};
+                + {23'b0, col_word_index} * MATRIX_SIZE
+                + ({26'b0, word_index} * 8 + {29'b0, byte_lane});
             b_addr = addr[15:0];
         end
     endfunction

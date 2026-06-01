@@ -48,8 +48,8 @@ def main():
             f.write("0000000000000000\n")
             address += 1
 
-        for i in range(matrix_size, matrix_size * 2):
-            for j in range(words_per_row):
+        for j in range(words_per_row):
+            for i in range(matrix_size, matrix_size * 2):
                 for k in range(WORD_BYTES):
                     f.write(f"{number_to_hex(array[i][WORD_BYTES * j + k])}")
                 f.write("\n")
