@@ -24,6 +24,7 @@ module accelerator (
     /* verilator lint_off WIDTH */
     parameter [5:0] LAST_WORD = WORDS_PER_ROW - 1;
     parameter [7:0] LAST_PAIR = RESULT_PAIRS_PER_ROW - 1;
+    parameter [7:0] LAST_QUAD_PAIR = RESULT_PAIRS_PER_ROW - 2;
     parameter [8:0] LAST_ROW = MATRIX_SIZE - 1;
     /* verilator lint_on WIDTH */
 
@@ -31,9 +32,10 @@ module accelerator (
     parameter S_SET_A_ADDR = 4'd1;
     parameter S_LATCH_A    = 4'd2;
     parameter S_MAC_B      = 4'd3;
-    parameter S_WRITE      = 4'd4;
-    parameter S_NEXT       = 4'd5;
-    parameter S_DONE       = 4'd6;
+    parameter S_WRITE0     = 4'd4;
+    parameter S_WRITE1     = 4'd5;
+    parameter S_NEXT       = 4'd6;
+    parameter S_DONE       = 4'd7;
 
     reg [3:0] state;
 
@@ -43,20 +45,30 @@ module accelerator (
     reg [2:0] lane;
 
     reg [63:0] a_word;
-    reg signed [31:0] acc_even;
-    reg signed [31:0] acc_odd;
+    reg signed [31:0] acc0;
+    reg signed [31:0] acc1;
+    reg signed [31:0] acc2;
+    reg signed [31:0] acc3;
 
-    wire [8:0] col_even;
-    wire [8:0] col_odd;
+    wire [8:0] col0;
+    wire [8:0] col1;
+    wire [8:0] col2;
+    wire [8:0] col3;
     wire [8:0] col_word;
-    wire [2:0] col_even_lane;
-    wire [2:0] col_odd_lane;
+    wire [2:0] col0_lane;
+    wire [2:0] col1_lane;
+    wire [2:0] col2_lane;
+    wire [2:0] col3_lane;
 
-    assign col_even = {col_pair, 1'b0};
-    assign col_odd = {col_pair, 1'b1};
-    assign col_word = col_even >> 3;
-    assign col_even_lane = col_even[2:0];
-    assign col_odd_lane = col_odd[2:0];
+    assign col0 = {col_pair, 1'b0};
+    assign col1 = col0 + 9'd1;
+    assign col2 = col0 + 9'd2;
+    assign col3 = col0 + 9'd3;
+    assign col_word = col0 >> 3;
+    assign col0_lane = col0[2:0];
+    assign col1_lane = col1[2:0];
+    assign col2_lane = col2[2:0];
+    assign col3_lane = col3[2:0];
 
     function [15:0] a_addr;
         input [8:0] row;
@@ -124,8 +136,10 @@ module accelerator (
             k_word <= 0;
             lane <= 0;
             a_word <= 0;
-            acc_even <= 0;
-            acc_odd <= 0;
+            acc0 <= 0;
+            acc1 <= 0;
+            acc2 <= 0;
+            acc3 <= 0;
             mem_addr <= 0;
             mem_read_enb <= 0;
             mem_write_enb <= 1;
@@ -139,8 +153,10 @@ module accelerator (
                     col_pair <= 0;
                     k_word <= 0;
                     lane <= 0;
-                    acc_even <= 0;
-                    acc_odd <= 0;
+                    acc0 <= 0;
+                    acc1 <= 0;
+                    acc2 <= 0;
+                    acc3 <= 0;
                     mem_read_enb <= 0;
                     mem_write_enb <= 1;
                     state <= S_SET_A_ADDR;
@@ -159,16 +175,16 @@ module accelerator (
                 end
 
                 S_MAC_B: begin
-                    acc_even <= acc_even
-                        + product8(byte_at(a_word, lane), byte_at(mem_data, col_even_lane));
-                    acc_odd <= acc_odd
-                        + product8(byte_at(a_word, lane), byte_at(mem_data, col_odd_lane));
+                    acc0 <= acc0 + product8(byte_at(a_word, lane), byte_at(mem_data, col0_lane));
+                    acc1 <= acc1 + product8(byte_at(a_word, lane), byte_at(mem_data, col1_lane));
+                    acc2 <= acc2 + product8(byte_at(a_word, lane), byte_at(mem_data, col2_lane));
+                    acc3 <= acc3 + product8(byte_at(a_word, lane), byte_at(mem_data, col3_lane));
 
                     if (lane == 3'd7) begin
                         lane <= 0;
                         if (k_word == LAST_WORD) begin
                             k_word <= 0;
-                            state <= S_WRITE;
+                            state <= S_WRITE0;
                         end
                         else begin
                             k_word <= k_word + 1'b1;
@@ -181,19 +197,28 @@ module accelerator (
                     end
                 end
 
-                S_WRITE: begin
+                S_WRITE0: begin
                     mem_write_enb <= 0;
                     res_addr <= c_addr(row_i, col_pair);
-                    res_data <= {acc_even, acc_odd};
+                    res_data <= {acc0, acc1};
+                    state <= S_WRITE1;
+                end
+
+                S_WRITE1: begin
+                    mem_write_enb <= 0;
+                    res_addr <= c_addr(row_i, col_pair + 8'd1);
+                    res_data <= {acc2, acc3};
                     state <= S_NEXT;
                 end
 
                 S_NEXT: begin
                     mem_write_enb <= 1;
-                    acc_even <= 0;
-                    acc_odd <= 0;
+                    acc0 <= 0;
+                    acc1 <= 0;
+                    acc2 <= 0;
+                    acc3 <= 0;
 
-                    if (col_pair == LAST_PAIR) begin
+                    if (col_pair == LAST_QUAD_PAIR) begin
                         col_pair <= 0;
                         if (row_i == LAST_ROW) begin
                             state <= S_DONE;
@@ -204,7 +229,7 @@ module accelerator (
                         end
                     end
                     else begin
-                        col_pair <= col_pair + 1'b1;
+                        col_pair <= col_pair + 8'd2;
                         state <= S_SET_A_ADDR;
                     end
                 end
