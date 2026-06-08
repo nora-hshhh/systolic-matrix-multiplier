@@ -17,3 +17,6 @@ __MACOSX/
 
 # Local reference spreadsheets
 *.xlsx
+
+# Untracked reference flow copy
+lab8_flow_240721/lab8_flow copy/
